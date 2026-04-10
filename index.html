@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cifrado UCB — Sistema Afín con Espejo Binario</title>
+<meta name="description" content="Sistema de cifrado por sustitucion que combina aritmetica modular, conversion binaria y espejo de bits. Proyecto academico de Matematica Discreta.">
+<style>
+  :root{
+    --bg:#0a0e1a;
+    --bg-2:#0f1626;
+    --surface:#141c2e;
+    --border:#1f2a44;
+    --text:#e7ecf5;
+    --muted:#8a94ae;
+    --accent:#5eead4;
+    --accent-2:#7c9cff;
+    --accent-glow:rgba(94,234,212,.25);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    line-height:1.6;
+    overflow-x:hidden;
+  }
+  a{color:inherit;text-decoration:none}
+  code,pre{font-family:"JetBrains Mono",Menlo,Consolas,monospace}
+
+  /* ---------- background grid ---------- */
+  body::before{
+    content:"";
+    position:fixed;inset:0;
+    background-image:
+      linear-gradient(rgba(124,156,255,.05) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(124,156,255,.05) 1px,transparent 1px);
+    background-size:48px 48px;
+    pointer-events:none;
+    mask-image:radial-gradient(circle at 50% 30%,#000 40%,transparent 80%);
+    z-index:0;
+  }
+
+  /* ---------- nav ---------- */
+  nav{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:blur(12px);
+    background:rgba(10,14,26,.75);
+    border-bottom:1px solid var(--border);
+  }
+  .nav-inner{
+    max-width:1100px;margin:0 auto;
+    padding:18px 24px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .brand{
+    font-weight:700;font-size:18px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .brand-dot{
+    width:10px;height:10px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 12px var(--accent-glow);
+  }
+  .nav-links{display:flex;gap:28px;font-size:14px;color:var(--muted)}
+  .nav-links a:hover{color:var(--text)}
+  .nav-cta{
+    padding:8px 16px;border-radius:8px;
+    background:var(--accent);color:#06211c;font-weight:600;font-size:13px;
+    transition:transform .15s;
+  }
+  .nav-cta:hover{transform:translateY(-1px)}
+
+  /* ---------- hero ---------- */
+  .container{max-width:1100px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+  .hero{
+    padding:120px 24px 80px;
+    text-align:center;
+    position:relative;
+  }
+  .badge{
+    display:inline-block;
+    padding:6px 14px;border-radius:999px;
+    background:rgba(94,234,212,.08);
+    border:1px solid rgba(94,234,212,.25);
+    color:var(--accent);
+    font-size:12px;font-weight:500;
+    margin-bottom:24px;
+    letter-spacing:.5px;
+  }
+  h1{
+    font-size:clamp(38px,6vw,68px);
+    line-height:1.1;
+    font-weight:800;
+    letter-spacing:-1px;
+    margin-bottom:20px;
+    background:linear-gradient(180deg,#fff 0%,#9ba4be 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+  .hero p{
+    max-width:640px;margin:0 auto 36px;
+    color:var(--muted);font-size:18px;
+  }
+  .hero-cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .btn{
+    padding:14px 26px;border-radius:10px;
+    font-weight:600;font-size:15px;
+    transition:transform .15s,background .2s;
+    display:inline-flex;align-items:center;gap:10px;
+  }
+  .btn-primary{
+    background:var(--accent);color:#06211c;
+    box-shadow:0 0 32px var(--accent-glow);
+  }
+  .btn-primary:hover{transform:translateY(-2px)}
+  .btn-ghost{
+    background:transparent;color:var(--text);
+    border:1px solid var(--border);
+  }
+  .btn-ghost:hover{border-color:var(--accent)}
+
+  /* floating formulas */
+  .formula-float{
+    position:absolute;
+    font-family:"JetBrains Mono",monospace;
+    color:rgba(124,156,255,.15);
+    font-size:14px;
+    pointer-events:none;
+    user-select:none;
+  }
+  .formula-float.f1{top:140px;left:6%;transform:rotate(-8deg)}
+  .formula-float.f2{top:220px;right:8%;transform:rotate(6deg)}
+  .formula-float.f3{top:380px;left:10%;transform:rotate(4deg)}
+  .formula-float.f4{top:310px;right:14%;transform:rotate(-5deg)}
+
+  /* ---------- stats ---------- */
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:20px;
+    margin:80px 0;
+    padding:40px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:16px;
+  }
+  .stat h3{
+    font-size:32px;font-weight:800;
+    color:var(--accent);
+    font-family:"JetBrains Mono",monospace;
+  }
+  .stat p{color:var(--muted);font-size:13px;margin-top:4px}
+  @media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+  /* ---------- sections ---------- */
+  section{padding:80px 0}
+  .section-head{text-align:center;margin-bottom:56px}
+  .section-head h2{
+    font-size:36px;font-weight:800;margin-bottom:12px;letter-spacing:-.5px;
+  }
+  .section-head p{color:var(--muted);max-width:560px;margin:0 auto}
+  .eyebrow{
+    display:inline-block;
+    font-size:12px;font-weight:600;
+    color:var(--accent);
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    margin-bottom:12px;
+  }
+
+  /* ---------- feature cards ---------- */
+  .features{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:20px;
+  }
+  @media(max-width:900px){.features{grid-template-columns:1fr}}
+  .feature{
+    padding:28px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    transition:transform .2s,border-color .2s;
+  }
+  .feature:hover{transform:translateY(-4px);border-color:var(--accent)}
+  .feature-icon{
+    width:44px;height:44px;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(94,234,212,.1);
+    border-radius:10px;
+    font-size:22px;
+    margin-bottom:18px;
+  }
+  .feature h3{font-size:18px;margin-bottom:8px}
+  .feature p{color:var(--muted);font-size:14px}
+
+  /* ---------- how it works ---------- */
+  .steps{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:16px;
+  }
+  @media(max-width:900px){.steps{grid-template-columns:repeat(2,1fr)}}
+  .step{
+    padding:24px;
+    background:var(--bg-2);
+    border:1px solid var(--border);
+    border-radius:12px;
+    position:relative;
+  }
+  .step-num{
+    position:absolute;top:-14px;left:24px;
+    width:32px;height:32px;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--accent);color:#06211c;
+    border-radius:8px;font-weight:700;font-size:14px;
+  }
+  .step h4{margin-top:14px;font-size:15px;margin-bottom:6px}
+  .step p{color:var(--muted);font-size:13px}
+  .step code{
+    display:block;margin-top:10px;
+    padding:6px 10px;background:var(--bg);
+    border-radius:6px;font-size:12px;color:var(--accent);
+  }
+
+  /* ---------- code block ---------- */
+  .code-demo{
+    background:var(--bg-2);
+    border:1px solid var(--border);
+    border-radius:14px;
+    overflow:hidden;
+  }
+  .code-header{
+    padding:14px 20px;
+    border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:10px;
+    background:rgba(0,0,0,.2);
+  }
+  .code-dot{width:12px;height:12px;border-radius:50%}
+  .code-dot.r{background:#ff5f57}
+  .code-dot.y{background:#febc2e}
+  .code-dot.g{background:#28c840}
+  .code-file{margin-left:12px;color:var(--muted);font-size:13px;font-family:"JetBrains Mono",monospace}
+  pre{padding:24px;overflow-x:auto;font-size:13px;line-height:1.7}
+  .tk-kw{color:#ff79c6}
+  .tk-fn{color:#8be9fd}
+  .tk-str{color:#f1fa8c}
+  .tk-num{color:#bd93f9}
+  .tk-cmt{color:#6272a4;font-style:italic}
+
+  /* ---------- CTA / game ---------- */
+  .cta{
+    text-align:center;
+    padding:60px 40px;
+    background:linear-gradient(135deg,rgba(94,234,212,.08),rgba(124,156,255,.08));
+    border:1px solid var(--border);
+    border-radius:20px;
+    margin:40px 0;
+  }
+  .cta h2{font-size:32px;margin-bottom:12px}
+  .cta p{color:var(--muted);margin-bottom:24px}
+
+  /* ---------- footer ---------- */
+  footer{
+    border-top:1px solid var(--border);
+    padding:40px 24px;
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+  }
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="brand"><span class="brand-dot"></span>Cifrado UCB</div>
+    <div class="nav-links">
+      <a href="#features">Caracteristicas</a>
+      <a href="#how">Como funciona</a>
+      <a href="#demo">Demo</a>
+      <a href="game.html">Juego</a>
+    </div>
+    <a class="nav-cta" href="https://github.com/FASTSTREAMING/cifrado-ucb">GitHub</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="formula-float f1">f(x) = (a·x + b) mod 64</div>
+  <div class="formula-float f2">φ(2^k) = 2^(k-1)</div>
+  <div class="formula-float f3">espejo(000111) → 111000</div>
+  <div class="formula-float f4">mcd(a,n) = 1</div>
+
+  <div class="container">
+    <span class="badge">PROYECTO · MATEMATICA DISCRETA UCB</span>
+    <h1>Cifrado afin con<br>espejo binario</h1>
+    <p>Un sistema de sustitucion que combina conversion binaria, reflexion de bits y aritmetica modular para cifrar mensajes sobre un alfabeto de 64 simbolos.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="https://github.com/FASTSTREAMING/cifrado-ucb/archive/refs/heads/main.zip">Descargar ZIP</a>
+      <a class="btn btn-ghost" href="https://github.com/FASTSTREAMING/cifrado-ucb/blob/main/cifrado.py">Ver codigo fuente</a>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="stats">
+    <div class="stat"><h3>64</h3><p>Simbolos en el alfabeto</p></div>
+    <div class="stat"><h3>32</h3><p>Claves 'a' validas (φ)</p></div>
+    <div class="stat"><h3>2048</h3><p>Combinaciones (a,b)</p></div>
+    <div class="stat"><h3>6</h3><p>Bits por simbolo</p></div>
+  </div>
+
+  <section id="features">
+    <div class="section-head">
+      <span class="eyebrow">Caracteristicas</span>
+      <h2>Todo lo que necesita un sistema criptografico</h2>
+      <p>Construido sobre los fundamentos de la matematica discreta, con enfasis en la reversibilidad y la correctitud demostrable.</p>
+    </div>
+    <div class="features">
+      <div class="feature">
+        <div class="feature-icon">⊕</div>
+        <h3>Cifrado afin reversible</h3>
+        <p>Funcion f(x) = (a·x + b) mod 64 con inverso modular calculado automaticamente, garantizando biyeccion para claves validas.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">⟲</div>
+        <h3>Espejo binario</h3>
+        <p>Cada indice se convierte a 6 bits y se refleja antes de aplicar la funcion afin, anadiendo una capa de difusion al proceso.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">φ</div>
+        <h3>Validacion por Euler</h3>
+        <p>El sistema valida claves usando la funcion φ de Euler: solo los valores coprimos con 64 (impares) son aceptados como multiplicativos.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">≤</div>
+        <h3>Diagrama de Hasse</h3>
+        <p>Visualizacion del orden parcial de divisibilidad entre potencias de 2, conectando el sistema con la teoria de reticulos.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">→</div>
+        <h3>Relacion funcional</h3>
+        <p>Muestra los 64 pares (x, f(x)) del dominio completo, permitiendo verificar empiricamente que la relacion es biyectiva.</p>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">⚙</div>
+        <h3>Menu interactivo</h3>
+        <p>Interfaz por consola con opciones para cifrar, descifrar, cambiar claves y explorar los fundamentos matematicos del sistema.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="section-head">
+      <span class="eyebrow">Proceso</span>
+      <h2>Como funciona el cifrado</h2>
+      <p>Cuatro pasos matematicos que transforman un simbolo plano en su equivalente cifrado.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h4>Indexacion</h4>
+        <p>Cada simbolo se mapea a un entero entre 0 y 63.</p>
+        <code>'H' → 7</code>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h4>Binarizacion</h4>
+        <p>El indice se convierte a 6 bits fijos.</p>
+        <code>7 → 000111</code>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h4>Espejo</h4>
+        <p>Los bits se reflejan para anadir difusion.</p>
+        <code>000111 → 111000</code>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <h4>Funcion afin</h4>
+        <p>Se aplica f(x) = (a·x + b) mod 64.</p>
+        <code>(5·56 + 0) % 64 = 24</code>
+      </div>
+    </div>
+  </section>
+
+  <section id="demo">
+    <div class="section-head">
+      <span class="eyebrow">Ejemplo</span>
+      <h2>Codigo en accion</h2>
+      <p>Una muestra del nucleo del algoritmo en Python.</p>
+    </div>
+    <div class="code-demo">
+      <div class="code-header">
+        <span class="code-dot r"></span>
+        <span class="code-dot y"></span>
+        <span class="code-dot g"></span>
+        <span class="code-file">cifrado.py</span>
+      </div>
+<pre><span class="tk-kw">def</span> <span class="tk-fn">cifrar</span>(mensaje, a, b):
+    mensaje_cifrado = <span class="tk-str">""</span>
+    <span class="tk-kw">for</span> simbolo <span class="tk-kw">in</span> mensaje:
+        x = buscar_posicion(simbolo)
+        <span class="tk-kw">if</span> x == -<span class="tk-num">1</span>:
+            <span class="tk-kw">continue</span>  <span class="tk-cmt"># simbolo fuera del alfabeto</span>
+        bits        = a_binario(x)
+        bits_espejo = espejo(bits)
+        x_t         = a_decimal(bits_espejo)
+        fx          = (a * x_t + b) % N     <span class="tk-cmt"># funcion afin</span>
+        mensaje_cifrado += ALFABETO[fx]
+    <span class="tk-kw">return</span> mensaje_cifrado</pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="cta">
+      <h2>¿Listo para descifrar algo divertido?</h2>
+      <p>Prueba el mini-juego que acompaña el proyecto: Binary Snake, controlando una serpiente hecha de bits.</p>
+      <a class="btn btn-primary" href="game.html">Jugar ahora →</a>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  <p>Cifrado UCB — Proyecto academico de Matematica Discreta · Universidad Catolica Boliviana</p>
+  <p style="margin-top:8px">Codigo disponible en <a href="https://github.com/FASTSTREAMING/cifrado-ucb">github.com/FASTSTREAMING/cifrado-ucb</a></p>
+</footer>
+
+</body>
+</html>

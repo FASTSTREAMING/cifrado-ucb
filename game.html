@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Snake — Cifrado UCB</title>
+<style>
+  :root{
+    --bg:#0a0e1a;
+    --surface:#141c2e;
+    --border:#1f2a44;
+    --text:#e7ecf5;
+    --muted:#8a94ae;
+    --accent:#5eead4;
+    --accent-2:#7c9cff;
+    --danger:#ff5f7a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+    display:flex;flex-direction:column;
+    align-items:center;
+    padding:24px;
+  }
+  body::before{
+    content:"";
+    position:fixed;inset:0;
+    background-image:
+      linear-gradient(rgba(124,156,255,.04) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(124,156,255,.04) 1px,transparent 1px);
+    background-size:40px 40px;
+    pointer-events:none;
+    z-index:0;
+  }
+  .wrap{position:relative;z-index:1;width:100%;max-width:720px}
+
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:24px;padding-bottom:18px;
+    border-bottom:1px solid var(--border);
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700}
+  .brand-dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px rgba(94,234,212,.5)}
+  .back{
+    color:var(--muted);font-size:14px;
+    text-decoration:none;padding:8px 14px;
+    border:1px solid var(--border);border-radius:8px;
+    transition:all .15s;
+  }
+  .back:hover{color:var(--text);border-color:var(--accent)}
+
+  h1{
+    font-size:38px;font-weight:800;text-align:center;
+    letter-spacing:-.5px;margin-bottom:8px;
+    background:linear-gradient(180deg,#fff 0%,#9ba4be 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{text-align:center;color:var(--muted);margin-bottom:28px;font-size:15px}
+
+  .hud{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:12px;
+    margin-bottom:18px;
+  }
+  .hud-item{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:14px;text-align:center;
+  }
+  .hud-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .hud-value{font-family:"JetBrains Mono",Menlo,monospace;font-size:22px;font-weight:700;color:var(--accent);margin-top:4px}
+
+  .stage{
+    position:relative;
+    background:#050810;
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:14px;
+    box-shadow:0 20px 60px rgba(0,0,0,.4);
+  }
+  canvas{
+    display:block;width:100%;height:auto;
+    border-radius:8px;
+    background:
+      linear-gradient(rgba(94,234,212,.03) 1px,transparent 1px) 0 0/ 20px 20px,
+      linear-gradient(90deg,rgba(94,234,212,.03) 1px,transparent 1px) 0 0/ 20px 20px,
+      #050810;
+  }
+
+  .overlay{
+    position:absolute;inset:14px;
+    background:rgba(5,8,16,.88);
+    backdrop-filter:blur(6px);
+    border-radius:8px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px;
+    transition:opacity .2s;
+  }
+  .overlay.hidden{opacity:0;pointer-events:none}
+  .overlay h2{font-size:28px;margin-bottom:10px}
+  .overlay p{color:var(--muted);max-width:420px;margin-bottom:22px;font-size:14px;line-height:1.6}
+  .btn{
+    padding:13px 28px;border:none;border-radius:10px;
+    background:var(--accent);color:#06211c;font-weight:700;font-size:15px;
+    cursor:pointer;transition:transform .15s;
+    box-shadow:0 0 24px rgba(94,234,212,.25);
+    font-family:inherit;
+  }
+  .btn:hover{transform:translateY(-2px)}
+  .keys{
+    display:flex;gap:6px;margin-top:16px;
+    font-family:"JetBrains Mono",Menlo,monospace;font-size:12px;color:var(--muted);
+  }
+  .kbd{
+    padding:4px 8px;border:1px solid var(--border);border-radius:4px;
+    background:var(--surface);color:var(--text);
+  }
+
+  .legend{
+    display:flex;gap:20px;justify-content:center;
+    margin-top:18px;color:var(--muted);font-size:13px;
+    flex-wrap:wrap;
+  }
+  .legend span{display:inline-flex;align-items:center;gap:8px}
+  .swatch{width:12px;height:12px;border-radius:3px}
+  .sw-snake{background:var(--accent)}
+  .sw-bit{background:var(--accent-2)}
+  .sw-bonus{background:#ffd166}
+
+  footer{
+    margin-top:32px;color:var(--muted);font-size:12px;text-align:center;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><span class="brand-dot"></span>Cifrado UCB</div>
+    <a class="back" href="index.html">← Volver</a>
+  </header>
+
+  <h1>Binary Snake</h1>
+  <p class="sub">Controla una serpiente hecha de bits. Come 0s y 1s para crecer. No choques con tu propia cadena.</p>
+
+  <div class="hud">
+    <div class="hud-item"><div class="hud-label">Puntaje</div><div class="hud-value" id="score">0</div></div>
+    <div class="hud-item"><div class="hud-label">Record</div><div class="hud-value" id="best">0</div></div>
+    <div class="hud-item"><div class="hud-label">Velocidad</div><div class="hud-value" id="speed">1x</div></div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="600" height="400"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">¿Listo para jugar?</h2>
+      <p id="ovMsg">Usa las flechas o WASD para mover la serpiente. Cada bit que comas suma 10 puntos. Cada 5 bits aparece un bonus dorado que vale 50.</p>
+      <button class="btn" id="startBtn">Iniciar</button>
+      <div class="keys">
+        <span class="kbd">↑</span><span class="kbd">↓</span><span class="kbd">←</span><span class="kbd">→</span>
+        <span style="margin:0 6px">o</span>
+        <span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span>
+        <span style="margin:0 6px">· pausa:</span>
+        <span class="kbd">P</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span><span class="swatch sw-snake"></span>Serpiente</span>
+    <span><span class="swatch sw-bit"></span>Bit (+10)</span>
+    <span><span class="swatch sw-bonus"></span>Bonus (+50)</span>
+  </div>
+
+  <footer>
+    Mini-juego parte del proyecto <strong>Cifrado UCB</strong> · Matematica Discreta
+  </footer>
+
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const COLS = 30, ROWS = 20, CELL = 20;
+  canvas.width = COLS * CELL;
+  canvas.height = ROWS * CELL;
+
+  const scoreEl = document.getElementById('score');
+  const bestEl  = document.getElementById('best');
+  const speedEl = document.getElementById('speed');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovMsg   = document.getElementById('ovMsg');
+  const startBtn= document.getElementById('startBtn');
+
+  let snake, dir, nextDir, food, bonus, score, best, tick, running, paused, eatenSinceBonus;
+
+  best = parseInt(localStorage.getItem('binarySnakeBest') || '0', 10);
+  bestEl.textContent = best;
+
+  function reset(){
+    snake = [{x:14,y:10},{x:13,y:10},{x:12,y:10}];
+    dir = {x:1,y:0};
+    nextDir = dir;
+    score = 0;
+    tick = 120;
+    eatenSinceBonus = 0;
+    bonus = null;
+    placeFood();
+    scoreEl.textContent = '0';
+    speedEl.textContent = '1x';
+  }
+
+  function placeFood(){
+    while(true){
+      const x = Math.floor(Math.random()*COLS);
+      const y = Math.floor(Math.random()*ROWS);
+      if(!snake.some(s => s.x===x && s.y===y) && !(bonus && bonus.x===x && bonus.y===y)){
+        food = {x, y, bit: Math.random() < 0.5 ? '0' : '1'};
+        return;
+      }
+    }
+  }
+
+  function placeBonus(){
+    while(true){
+      const x = Math.floor(Math.random()*COLS);
+      const y = Math.floor(Math.random()*ROWS);
+      if(!snake.some(s => s.x===x && s.y===y) && !(food.x===x && food.y===y)){
+        bonus = {x, y, life: 60}; // 60 ticks of lifespan
+        return;
+      }
+    }
+  }
+
+  function step(){
+    dir = nextDir;
+    const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+
+    // wall collision
+    if(head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS){
+      return gameOver();
+    }
+    // self collision
+    if(snake.some(s => s.x===head.x && s.y===head.y)){
+      return gameOver();
+    }
+
+    snake.unshift(head);
+
+    // food
+    if(head.x === food.x && head.y === food.y){
+      score += 10;
+      eatenSinceBonus++;
+      if(eatenSinceBonus >= 5 && !bonus){
+        placeBonus();
+        eatenSinceBonus = 0;
+      }
+      // speed up gradually
+      if(tick > 55) tick -= 3;
+      speedEl.textContent = (120/tick).toFixed(1) + 'x';
+      placeFood();
+    } else if(bonus && head.x === bonus.x && head.y === bonus.y){
+      score += 50;
+      bonus = null;
+    } else {
+      snake.pop();
+    }
+
+    if(bonus){
+      bonus.life--;
+      if(bonus.life <= 0) bonus = null;
+    }
+
+    scoreEl.textContent = score;
+    draw();
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // grid already baked via background, just draw entities
+    // food
+    ctx.fillStyle = '#7c9cff';
+    ctx.fillRect(food.x*CELL+3, food.y*CELL+3, CELL-6, CELL-6);
+    ctx.fillStyle = '#0a0e1a';
+    ctx.font = 'bold 13px JetBrains Mono, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(food.bit, food.x*CELL + CELL/2, food.y*CELL + CELL/2 + 1);
+
+    // bonus
+    if(bonus){
+      const pulse = 0.6 + 0.4 * Math.sin(Date.now()/150);
+      ctx.fillStyle = `rgba(255, 209, 102, ${pulse})`;
+      ctx.fillRect(bonus.x*CELL+2, bonus.y*CELL+2, CELL-4, CELL-4);
+      ctx.fillStyle = '#0a0e1a';
+      ctx.fillText('★', bonus.x*CELL + CELL/2, bonus.y*CELL + CELL/2 + 1);
+    }
+
+    // snake
+    snake.forEach((s, i) => {
+      const alpha = 1 - (i / snake.length) * 0.5;
+      ctx.fillStyle = `rgba(94, 234, 212, ${alpha})`;
+      ctx.fillRect(s.x*CELL+1, s.y*CELL+1, CELL-2, CELL-2);
+      if(i === 0){
+        ctx.fillStyle = '#06211c';
+        ctx.fillText('#', s.x*CELL + CELL/2, s.y*CELL + CELL/2 + 1);
+      } else {
+        ctx.fillStyle = 'rgba(6,33,28,.7)';
+        ctx.fillText(((i+snake.length)%2).toString(), s.x*CELL + CELL/2, s.y*CELL + CELL/2 + 1);
+      }
+    });
+  }
+
+  function gameOver(){
+    running = false;
+    if(score > best){
+      best = score;
+      localStorage.setItem('binarySnakeBest', best);
+      bestEl.textContent = best;
+      ovTitle.textContent = '¡Nuevo record!';
+      ovMsg.textContent = `Lograste ${score} puntos. ¿Puedes superarte?`;
+    } else {
+      ovTitle.textContent = 'Game Over';
+      ovMsg.textContent = `Puntaje final: ${score}. Record: ${best}. Inténtalo de nuevo.`;
+    }
+    startBtn.textContent = 'Jugar de nuevo';
+    overlay.classList.remove('hidden');
+  }
+
+  let loopId = null;
+  function loop(){
+    if(!running || paused) return;
+    step();
+    loopId = setTimeout(loop, tick);
+  }
+
+  function start(){
+    reset();
+    running = true;
+    paused = false;
+    overlay.classList.add('hidden');
+    draw();
+    clearTimeout(loopId);
+    loop();
+  }
+
+  startBtn.addEventListener('click', start);
+
+  const KEYS = {
+    ArrowUp:    {x:0,y:-1}, w:{x:0,y:-1}, W:{x:0,y:-1},
+    ArrowDown:  {x:0,y:1},  s:{x:0,y:1},  S:{x:0,y:1},
+    ArrowLeft:  {x:-1,y:0}, a:{x:-1,y:0}, A:{x:-1,y:0},
+    ArrowRight: {x:1,y:0},  d:{x:1,y:0},  D:{x:1,y:0},
+  };
+
+  document.addEventListener('keydown', e => {
+    if(e.key === 'p' || e.key === 'P'){
+      if(!running) return;
+      paused = !paused;
+      if(!paused) loop();
+      return;
+    }
+    const d = KEYS[e.key];
+    if(!d) return;
+    // prevent instant reverse
+    if(d.x === -dir.x && d.y === -dir.y) return;
+    nextDir = d;
+    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+  });
+
+  // initial render
+  reset();
+  draw();
+})();
+</script>
+</body>
+</html>
